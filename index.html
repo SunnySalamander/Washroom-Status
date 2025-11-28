@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Washroom Cleaning Status</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .status-box {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #e8f5e9;
+            border: 1px solid #c8e6c9;
+            border-radius: 8px;
+            min-height: 80px; /* Prevents jumping when content loads */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .time {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #2e7d32;
+            white-space: pre-line; /* Allows \n to create line breaks securely */
+            margin-top: 5px;
+        }
+
+        .loader {
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            color: #d32f2f;
+            background-color: #ffebee;
+            border-color: #ffcdd2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Washroom Status</h1>
+
+        <div id="status-container" class="status-box">
+            <p id="message" class="loader">Loading status...</p>
+        </div>
+
+        <p style="font-size: 0.8rem; color: #888; margin-top: 20px;">
+            ID: <span id="display-id">...</span>
+        </p>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const FUNCTION_APP_URL = "PLACEHOLDER_URL_HERE";
+        // ---------------------
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initApp();
+        });
+
+        // We use an async function to allow 'await' syntax
+        async function initApp() {
+            const params = new URLSearchParams(window.location.search);
+            const washroomID = params.get('id');
+            const displayIdSpan = document.getElementById('display-id');
+            const containerEl = document.getElementById('status-container');
+            // We select the message element, but we might replace its content entirely
+            const messageEl = document.getElementById('message');
+
+            // 1. Validation
+            const safeIdRegex = /^[a-zA-Z0-9-_]+$/;
+
+            if (!washroomID) {
+                showError(containerEl, messageEl, displayIdSpan, "No washroom ID provided.");
+                return;
+            }
+
+            if (!safeIdRegex.test(washroomID)) {
+                showError(containerEl, messageEl, displayIdSpan, "Invalid Washroom ID format.");
+                return;
+            }
+
+            // Securely set text (no innerHTML)
+            displayIdSpan.textContent = washroomID;
+
+            const apiUrl = `${FUNCTION_APP_URL}/api/GetWashroomStatus?id=${washroomID}`;
+
+            try {
+                // 2. Fetch Data (Async/Await)
+                const response = await fetch(apiUrl);
+
+                if (!response.ok) {
+                    throw new Error("Could not load status.");
+                }
+
+                const data = await response.json();
+
+                if (data.cleanedTime) {
+                    // 3. Format Date
+                    const dateObj = new Date(data.cleanedTime);
+                    const dateStr = dateObj.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+                    const timeStr = dateObj.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+                    // 4. Update UI Securely (DOM Manipulation instead of innerHTML)
+                    // Clear the "Loading..." text
+                    containerEl.replaceChildren();
+
+                    // Create elements via code (100% XSS safe)
+                    const labelDiv = document.createElement('div');
+                    labelDiv.textContent = "Last cleaned:";
+
+                    const timeDiv = document.createElement('div');
+                    timeDiv.className = 'time';
+                    // We use \n for the break, handled by CSS white-space: pre-line
+                    timeDiv.textContent = `${dateStr}\n${timeStr}`;
+
+                    // Append to container
+                    containerEl.appendChild(labelDiv);
+                    containerEl.appendChild(timeDiv);
+                } else {
+                    showError(containerEl, messageEl, displayIdSpan, "Data format incorrect.");
+                }
+
+            } catch (error) {
+                console.error(error);
+                // Re-select messageEl in case we cleared the container
+                const currentMsgEl = containerEl.querySelector('#message') || document.createElement('p');
+                if (!containerEl.contains(currentMsgEl)) containerEl.appendChild(currentMsgEl);
+
+                showError(containerEl, currentMsgEl, displayIdSpan, "Unable to retrieve status.");
+            }
+        }
+
+        function showError(container, msgEl, idEl, msgText) {
+            container.classList.add('error');
+            // If the message element was removed, re-add it or just set text
+            container.innerHTML = '';
+            const p = document.createElement('p');
+            p.textContent = msgText;
+            container.appendChild(p);
+
+            idEl.textContent = "Error";
+        }
+    </script>
+</body>
+</html>

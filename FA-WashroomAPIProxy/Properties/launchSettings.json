@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "FA_WashroomAPIProxy": {
+      "commandName": "Project",
+      "commandLineArgs": "--port 7013",
+      "launchBrowser": false
+    }
+  }
+}

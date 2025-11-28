@@ -1,0 +1,16 @@
+# Azure Functions & C# Junk
+bin/
+obj/
+.vs/
+*.user
+*.suo
+local.settings.json
+project.lock.json
+_dynamic/
+
+# Azure Static Web App Junk
+.github/workflows/azure-static-web-apps-*.yml
+
+# OS Junk
+.DS_Store
+Thumbs.db
